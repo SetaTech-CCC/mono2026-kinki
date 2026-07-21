@@ -10,15 +10,18 @@ int stepCount(const int current, const boolean increment) {
   return next;
 }
 
-void board(const boolean toggle, const boolean left, const boolean right) {
+void board(const boolean toggle, const boolean tact) {
   static byte seg_l = 0, seg_r = 0;
-  if (left) seg_l = stepCount(seg_l, toggle);
-  if (right) seg_r = stepCount(seg_r, toggle);
-  seg(num[seg_l], (Segment) (num[seg_r] | (toggle ? DP : 0)), num[map(getPot(), 1023, 0, 0, 9)]);
+  if (tact) seg_l = stepCount(seg_l, toggle);
+  int32_t d = getEncoderDelta();
+  for (int32_t i = 0; i < abs(d); i++) {
+    seg_r = stepCount(seg_r, d > 0);
+  }
+  seg((Segment) (num[seg_l] | (isPhotoReflected() ? DP : 0)), (Segment) (num[seg_r] | (toggle ? DP : 0)), num[map(getPot(), 0, 1023, 0, 9)]);
 }
 
-void motor(const boolean toggle, const boolean right) {
-  if (toggle && right) {
+void motor(const boolean toggle, const boolean tact) {
+  if (toggle && tact) {
     dc(RT);
     stepper();
   } else if (toggle) {
@@ -32,20 +35,19 @@ void motor(const boolean toggle, const boolean right) {
   }
 }
 
-void light(const boolean left, const boolean right) {
-  Color light;
-  if (left && right) light = W;
-  else if (left) light = B;
-  else if (right) light = G;
-  else light = R;
-  ledVol(light);
+void light(const boolean tact) {
+  ledVol(tact ? R : B);
+}
+
+void inspection() {
+  boolean toggle = isToggleEnabled();
+  boolean tact = isTactEnabled();
+
+  board(toggle, tact);
+  motor(toggle, tact);
+  light(tact);
 }
 
 void loop() {
-  boolean toggle = isToggleEnabled();
-  boolean left = isTactEnabled(LE);
-  boolean right = isTactEnabled(RI);
-  board(toggle, left, right);
-  motor(toggle, right);
-  light(left, right);
+  inspection();
 }

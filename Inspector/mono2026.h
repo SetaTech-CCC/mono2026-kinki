@@ -78,14 +78,25 @@
  * ・isTogglePulled()
  *   トグルスイッチが上向きになった一瞬のみ true を返す。
  * 
- * ・isTactEnabled(side)
+ * ・isTactEnabled()
  *   タクトスイッチが押され続けている間は true を返す。
- *   引数は、LE, RI の２つある。
- *   引数の文字にダブルクォーテーションは不要。
  * 
- * ・isTactPressed(side)
+ * ・isTactPressed()
  *   タクトスイッチが押された一瞬のみ true を返す。
- *   引数は Enabled 版と同じ。
+ * 
+ * ・joy(up, down, left, right, keep)
+ *   方向変数は関数を入れる。
+ *   keep は、同じ方向に倒し続けたときに処理を実行し続けるかどうか。
+ * 
+ * ・isPhotoReflected()
+ *   フォトリフレクタが反応しているかどうかを真偽値で返す
+ * 
+ * ・getReflector()
+ *   フォトリフレクタの値をアナログ値で返す
+ * 
+ * ・encoder(cw, ccw)
+ *   ロータリーエンコーダを1クリック回した瞬間に処理を実行する関数。
+ *   cw は時計回り、ccw は反時計回りに呼ばれる。
  */
 
 #pragma once
@@ -97,38 +108,44 @@
  ***********/
 
 // LED
-const byte LED_G_PIN = 2;  // CN1-2
-const byte LED_B_PIN = 3;  // CN1-3
-const byte LED_R_PIN = 4;  // CN1-4
+const byte LED_G_PIN = 2; // CN1-2
+const byte LED_B_PIN = 3; // CN1-3
+const byte LED_R_PIN = 4; // CN1-4
 // ブザー
-const byte BUZZER_PIN = 5;  // CN1-5
+const byte BUZZER_PIN = 5; // CN1-5
 // 7セグ
-const byte SRCLK_PIN = 6;  // CN1-6
-const byte SER_PIN = 7;    // CN1-7
-const byte RCLK_PIN = 8;   // CN1-8
+const byte SRCLK_PIN = 6; // CN1-6
+const byte SER_PIN = 7; // CN1-7
+const byte RCLK_PIN = 8;  // CN1-8
 // ステッピングモーター
-const byte STEPPER_1_PIN = 30;  // CN4-2
-const byte STEPPER_2_PIN = 31;  // CN4-3
-const byte STEPPER_3_PIN = 32;  // CN4-4
-const byte STEPPER_4_PIN = 33;  // CN4-5
+const byte STEPPER_1_PIN = 30; // CN4-2
+const byte STEPPER_2_PIN = 31; // CN4-3
+const byte STEPPER_3_PIN = 32; // CN4-4
+const byte STEPPER_4_PIN = 33; // CN4-5
 // DCモーター
-const byte DC_1_PIN = 10;  // CN4-6
-const byte DC_2_PIN = 11;  // CN4-7
+const byte DC_1_PIN = 10; // CN4-6
+const byte DC_2_PIN = 11; // CN4-7
 // 出力ピン
 const byte PIN_WRITE[] = { LED_G_PIN, LED_B_PIN, LED_R_PIN, BUZZER_PIN, SRCLK_PIN, SER_PIN, RCLK_PIN, STEPPER_1_PIN, STEPPER_2_PIN, STEPPER_3_PIN, STEPPER_4_PIN, DC_1_PIN, DC_2_PIN };
 
 // フォトインタラプタ
-const byte PHOTO_INTERRUPTER_PIN = 40;  // CN4-9
+const byte PHOTO_INTERRUPTER_PIN = 40; // CN4-9
 // タクトスイッチ
-const byte TACT_LEFT_PIN = 49;
-const byte TACT_RIGHT_PIN = 51;
+const byte TACT_PIN = 49;
 // トグルスイッチ
 const byte TOGGLE_PIN = 53;
 // 可変抵抗器
 const byte POTENTIOMETER_PIN = A15;
+// ジョイスティック
+const byte JOY_X_PIN = A0;
+const byte JOY_Y_PIN = A0;
+// フォトリフレクタ
+const byte PHOTO_REFLECTOR_PIN = A0;
+// ロータリーエンコーダー（18~21）
+const byte ENC_A_PIN = 0;
+const byte ENC_B_PIN = 0;
 // 入力ピン
-const byte PIN_READ[] = { PHOTO_INTERRUPTER_PIN, TACT_LEFT_PIN, TACT_RIGHT_PIN, POTENTIOMETER_PIN };
-
+const byte PIN_READ[] = { PHOTO_INTERRUPTER_PIN, TACT_PIN, TOGGLE_PIN, POTENTIOMETER_PIN, JOY_X_PIN, JOY_Y_PIN, PHOTO_REFLECTOR_PIN };
 
 /***********
  * 補助関数 *
@@ -187,7 +204,7 @@ enum DC { LT, RT, S, F };
 // DC モーター制御
 void dc(const DC action = S, const boolean fast = true) {
   // 速度調整
-  uint8_t power =(action == S) ? 0 : (fast ? 255 : 63);
+  uint8_t power = (action == S) ? 255 : (action == F ? 0 : (fast ? 255 : 63));
   // ２ピンを４パターンで制御
   analogWrite(DC_1_PIN, (action == LT || action == S) ? power : 0);
   analogWrite(DC_2_PIN, (action == RT || action == S) ? power : 0);
@@ -237,7 +254,7 @@ const word NOTE_E6  = 1319;
 
 // ブザー鳴動制御
 void buzz(const word level = 0, const float duration = 0.0f) {
-  if (level <= 0 || duration > 0.0f) {
+  if (level == 0 || duration > 0.0f) {
     // 鳴動
     tone(BUZZER_PIN, level, (unsigned long) (duration * 1000.0f));
   } else {
@@ -303,7 +320,14 @@ namespace Seg {
   const Segment D = (Segment) (L2 | C2 | C3 | R1 | R2);
   const Segment E = (Segment) (L1 | L2 | C1 | C2 | C3);
   const Segment F = (Segment) (L1 | L2 | C1 | C2);
+  const Segment H = (Segment) (L2 | L2 | C2 | R1 | R2);
+  const Segment L = (Segment) (L1 | L2 | C3);
+  const Segment N = (Segment) (L2 | C2 | R2);
+  const Segment O = (Segment) (L2 | C2 | C3 | R2);
+  const Segment P = (Segment) (L1 | L2 | C1 | C2 | R1);
+  const Segment U = (Segment) (L2 | C3 | R2);
   const Segment X = (Segment) 0;  // 消灯
+  const Segment Y = (Segment) (L1 | C2 | C3 | R1 | R2);
 }
 
 // int で直接描写できるように数字のみの配列を用意
@@ -354,43 +378,38 @@ inline boolean isToggleEnabled() {
  * タクトスイッチ *
  *****************/
 
-// タクトスイッチの左右を識別する列挙型
-enum Tact { LE, RI };
-// タクトスイッチの全ピン（列挙型変数に対応）
-const byte TACT_PINS[] = { TACT_LEFT_PIN, TACT_RIGHT_PIN };
-
 // 指定された側のタクトスイッチが押され続けている時は true
-boolean isTactEnabled(const Tact side) {
-  return digitalRead(TACT_PINS[side]);
+inline boolean isTactEnabled() {
+  return digitalRead(TACT_PIN);
 }
 
 // 指定された側のタクトスイッチが１回押された時に true
-boolean isTactPressed(const Tact side) {
+boolean isTactPressed() {
   // 初回呼び出しフラグ
-  static boolean initialized[2] = { false, false };
+  static boolean initialized = false;
   // 前回の状態
-  static boolean prev[2] = { LOW, LOW };
+  static boolean prev = LOW;
   // 最後に状態が変化した時刻
-  static unsigned long last[2] = { 0, 0 };
+  static unsigned long last = 0;
   // 現在の状態を取得
-  boolean current = isTactEnabled(side);
+  boolean curr = isTactEnabled();
   // 初回は現在の状態を基準として設定し、誤検知を防ぐ
-  if (!initialized[side]) {
+  if (!initialized) {
     // 現在の状態を初期値として記録
-    prev[side] = current;
+    prev = curr;
     // 初期化完了
-    initialized[side] = true;
+    initialized = true;
     // 初回は押下とみなさない
     return false;
   }
   // 状態が変化、かつ前回の変化から <-- 20ms --> 以上経過している場合のみ有効
-  if (current != prev[side] && (millis() - last[side]) > 20) {
+  if (curr != prev && (millis() - last) > 20) {
     // 変化時刻を更新
-    last[side] = millis();
+    last = millis();
     // 状態を更新
-    prev[side] = current;
+    prev = curr;
     // 押下なら true、離放なら false
-    return current;
+    return curr;
   }
   // 変化なし、またはチャタリング
   return false;
@@ -448,6 +467,136 @@ boolean isPhotoPassed(const byte rotation = 1) {
   return false;
 }
 
+/*****************
+ * ジョイスティック *
+ *****************/
+
+// X軸取得
+inline word getJoyX(void) {
+  return analogRead(JOY_X_PIN);
+}
+
+// Y軸取得
+inline word getJoyY(void) {
+  return analogRead(JOY_Y_PIN);
+}
+
+// ジョイ列挙型
+enum class Dir : byte { None, Up, Down, Left, Right, Center };
+
+const word DEAD_AREA = 250; // 中央から移動とみなすしきい値
+const word THRESHOLD_LOW = 100 + DEAD_AREA; // 最小範囲
+const word THRESHOLD_HIGH = 900 - DEAD_AREA; // 最大範囲
+
+// ジョイ関数
+void joy(void (*up)() = nullptr, void (*down)() = nullptr, void (*left)() = nullptr, void (*right)() = nullptr, void (*center)() = nullptr, boolean keep = false) {
+  // 最後の状態
+  static Dir last = Dir::None;
+  
+  // 軸取得
+  word x = getJoyX();
+  word y = getJoyY();
+
+  // 現在の状態
+  Dir dir = Dir::None;
+
+  // 最終実行する関数
+  void (*fn)() = nullptr;
+
+  // 座標に基づき処理
+  if (y > THRESHOLD_HIGH) { dir = Dir::Up; fn = up; } // 上
+  else if (y < THRESHOLD_LOW) { dir = Dir::Down; fn = down; } // 下
+  else if (x < THRESHOLD_LOW) { dir = Dir::Left; fn = left; } // 左
+  else if (x > THRESHOLD_HIGH) { dir = Dir::Right; fn = right; } // 右
+  else { dir = Dir::Center; fn = center; } // 中央
+
+  // 処理実行
+  if ((keep || dir != last) && fn) fn();
+
+  // 状態を更新
+  last = dir;
+}
+
+/*****************
+ * フォトリフレクタ *
+ *****************/
+
+// デジタル値で取得
+inline boolean isPhotoReflected(void) {
+  return digitalRead(PHOTO_REFLECTOR_PIN) == HIGH;
+}
+
+// アナログ値で取得
+inline word getReflector(void) {
+  return analogRead(PHOTO_REFLECTOR_PIN);
+}
+
+/**********************
+ * ロータリーエンコーダー *
+ **********************/
+
+const byte ENC_PINS[] = { ENC_A_PIN, ENC_B_PIN };
+
+// 1クリックあたりの状態遷移数
+const int8_t ENC_DETENT_STEPS = 4; // 1クリックの間に4回状態が変わるため
+// チャタリング対策
+const unsigned long ENC_EDGE_MIN_MS = 3; // 3ms 未満の連続変化はノイズとみなす
+
+// 状態遷移テーブル
+const int8_t ENC_TABLE[16] = {
+   0, -1, +1,  0, // 00
+  +1,  0,  0, -1, // 01
+  -1,  0,  0, +1, // 10
+   0, +1, -1,  0  // 11
+};
+
+volatile int32_t enc_clicks = 0; // 確定した1クリック単位の累積値
+
+// エンコーダ割り込み処理
+void enc_isr() {
+  static int8_t enc_q = 0; // 1クリックに満たない途中経過の積算
+  static uint8_t enc_prev = 0; // 直前の状態
+  static unsigned long enc_lastMs = 0; // 直前にエッジを受け付けた時刻
+
+  unsigned long now = millis(); // 現在時刻を取得
+  if (now - enc_lastMs < ENC_EDGE_MIN_MS) return; // 前回から 3ms 未満ならチャタリングとして無視
+  enc_lastMs = now; // 時刻を更新
+
+  uint8_t ab = (digitalRead(ENC_A_PIN) << 1) | digitalRead(ENC_B_PIN); // 現在の状態を 2bit にまとめる
+  uint8_t idx = (enc_prev << 2) | ab; // 状態の結合
+  enc_prev = ab; // 完了を保存
+
+  int8_t step = ENC_TABLE[idx]; // テーブルを引いて +1/-1/0 を取得
+  if (!step) return; // 0 なら何もせず終了
+
+  enc_q += step; // 途中経過に増減を積算
+  if (enc_q >= ENC_DETENT_STEPS) { // 右方向に1クリック確定
+    enc_q = 0; // 途中経過をリセット
+    enc_clicks++; // クリック数を +1
+  } else if (enc_q <= -ENC_DETENT_STEPS) { // 左方向に1クリック確定
+    enc_q = 0; // 途中経過をリセット
+    enc_clicks--; // クリック数を -1
+  }
+}
+
+// 回転量の差分を取得
+int32_t getEncoderDelta() {
+  static int32_t last = 0; // 前回このタイミングで見た enc_clicks の値を保持
+  noInterrupts(); // 読み取り中に割り込みで enc_clicks が変わらないよう一時停止
+  int32_t c = enc_clicks;  // 現在のクリック数をコピー
+  interrupts(); // 割り込みを再開
+  int32_t d = c - last;  // 差分を計算
+  last = c; // 現在値を保存
+  return d; // 差分を返す
+}
+
+// 1クリックごとにコールバックを実行
+void encoder(void (*cw)() = nullptr, void (*ccw)() = nullptr) {
+  int32_t d = getEncoderDelta(); // 前回からの差分を取得
+  if (d > 0 && cw) cw(); // 右回転
+  else if (d < 0 && ccw) ccw(); // 左回転
+}
+
 /***********
  * 実行準備 *
  ***********/
@@ -461,6 +610,11 @@ void setup() {
   for (byte i = 0; i < ARRAY_SIZE(PIN_WRITE); i++) pinMode(PIN_WRITE[i], OUTPUT);
   // 入力ピンの割り当て
   for (byte i = 0; i < ARRAY_SIZE(PIN_READ); i++) pinMode(PIN_READ[i], INPUT);
+  // エンコーダピンの割り当て（プルアップ＋割り込み登録）
+  for (byte i = 0; i < ARRAY_SIZE(ENC_PINS); i++) {
+    pinMode(ENC_PINS[i], INPUT_PULLUP);
+    attachInterrupt(digitalPinToInterrupt(ENC_PINS[i]), enc_isr, CHANGE);
+  }
   // 7セグを全消灯
   seg();
   // DC モーターを停止

@@ -10,12 +10,12 @@ on:
 jobs:
   compile:
     name: Compile
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
 
     steps:
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Compile
         uses: arduino/compile-sketches@v1
