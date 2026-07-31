@@ -606,6 +606,8 @@ void start(void);
 
 // 初期化
 void setup() {
+  // ボードレートの初期化
+  Serial.begin(9600);
   // 出力ピンの割り当て
   for (byte i = 0; i < ARRAY_SIZE(PIN_WRITE); i++) pinMode(PIN_WRITE[i], OUTPUT);
   // 入力ピンの割り当て

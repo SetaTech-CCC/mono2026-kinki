@@ -39,6 +39,15 @@ void light(const boolean tact) {
   ledVol(tact ? R : B);
 }
 
+void joySound() {
+  joy(
+    []() { buzz(NOTE_C4, 0.3); }, // up
+    []() { buzz(NOTE_D4, 0.3); }, // down
+    []() { buzz(NOTE_E4, 0.3); }, // left
+    []() { buzz(NOTE_F4, 0.3); }  // right
+  );
+}
+
 void inspection() {
   boolean toggle = isToggleEnabled();
   boolean tact = isTactEnabled();
@@ -46,6 +55,7 @@ void inspection() {
   board(toggle, tact);
   motor(toggle, tact);
   light(tact);
+  joySound();
 }
 
 void loop() {
