@@ -91,9 +91,6 @@
  * ・isPhotoReflected()
  *   フォトリフレクタが反応しているかどうかを真偽値で返す
  * 
- * ・getReflector()
- *   フォトリフレクタの値をアナログ値で返す
- * 
  * ・encoder(cw, ccw)
  *   ロータリーエンコーダを1クリック回した瞬間に処理を実行する関数。
  *   cw は時計回り、ccw は反時計回りに呼ばれる。
@@ -141,7 +138,7 @@ const byte JOY_X_PIN = A15;
 const byte JOY_Y_PIN = A3;
 // フォトリフレクタ
 const byte PHOTO_REFLECTOR_PIN = A2;
-// ロータリーエンコーダー（18~21）
+// ロータリーエンコーダー
 const byte ENC_A_PIN = 18;
 const byte ENC_B_PIN = 19;
 // 入力ピン
@@ -161,6 +158,7 @@ inline void delaySecs(const float time) {
   delay((unsigned long) (time * 1000.0f));
 }
 
+// アナログ値の値を反転
 inline word analogReverser(word analogPin) {
   return map(analogRead(analogPin), 1023, 0, 0, 1023);
 }
@@ -173,7 +171,7 @@ inline word analogReverser(word analogPin) {
  * 可変抵抗器 *
  *************/
 
-// 可変抵抗器の値を取得（値は反転）
+// 可変抵抗器の値を取得
 inline word getPot() {
   return analogReverser(POTENTIOMETER_PIN);
 }
@@ -354,6 +352,7 @@ const Segment num[] = {
   /* F */ Seg::F
 };
 
+// セグ引数整列関数
 byte seg_encode(const Segment s) {
   byte out = 0;
   for (const auto& sp : seg_pins)
@@ -361,6 +360,7 @@ byte seg_encode(const Segment s) {
   return out;
 }
 
+// セグ制御関数
 void seg(const Segment left = Seg::X, const Segment center = Seg::X, const Segment right = Seg::X) {
   digitalWrite(RCLK_PIN, LOW);
   shiftOut(SER_PIN, SRCLK_PIN, MSBFIRST, seg_encode(left));
@@ -530,10 +530,12 @@ inline boolean isPhotoReflected(void) {
   return digitalRead(PHOTO_REFLECTOR_PIN) == HIGH;
 }
 
+/*
 // アナログ値で取得
 inline word getReflector(void) {
   return analogRead(PHOTO_REFLECTOR_PIN);
 }
+*/
 
 /**********************
  * ロータリーエンコーダー *
@@ -618,10 +620,10 @@ void setup() {
   for (byte i = 0; i < ARRAY_SIZE(PIN_WRITE); i++) pinMode(PIN_WRITE[i], OUTPUT);
   // 入力ピンの割り当て
   for (byte i = 0; i < ARRAY_SIZE(PIN_READ); i++) pinMode(PIN_READ[i], INPUT);
-  // エンコーダピンの割り当て（プルアップ＋割り込み登録）
+  // エンコーダピンの割り当て
   for (byte i = 0; i < ARRAY_SIZE(ENC_PINS); i++) {
-    pinMode(ENC_PINS[i], INPUT_PULLUP);
-    attachInterrupt(digitalPinToInterrupt(ENC_PINS[i]), enc_isr, CHANGE);
+    pinMode(ENC_PINS[i], INPUT_PULLUP); // プルアップ
+    attachInterrupt(digitalPinToInterrupt(ENC_PINS[i]), enc_isr, CHANGE); // 割り込み処理登録
   }
   // 7セグを全消灯
   seg();
