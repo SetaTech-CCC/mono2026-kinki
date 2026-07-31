@@ -13,10 +13,10 @@ int stepCount(const int current, const boolean increment) {
 void board(const boolean toggle, const boolean tact) {
   static byte seg_l = 0, seg_r = 0;
   if (tact) seg_l = stepCount(seg_l, toggle);
-  int32_t d = getEncoderDelta();
-  for (int32_t i = 0; i < abs(d); i++) {
-    seg_r = stepCount(seg_r, d > 0);
-  }
+  encoder(
+    []() { seg_r = stepCount(seg_r, true); },
+    []() { seg_r = stepCount(seg_r, false); }
+  );
   seg((Segment) (num[seg_l] | (isPhotoReflected() ? DP : 0)), (Segment) (num[seg_r] | (toggle ? DP : 0)), num[map(getPot(), 0, 1023, 0, 9)]);
 }
 

@@ -521,10 +521,6 @@ void joy(void (*up)() = nullptr, void (*down)() = nullptr, void (*left)() = null
   last = dir;
 }
 
-inline void debugJoy() {
-  Serial.println(String("x: ") + getJoyX() + ", y: " + getJoyY());
-}
-
 /*****************
  * フォトリフレクタ *
  *****************/
@@ -564,18 +560,18 @@ volatile int32_t enc_clicks = 0; // 確定した1クリック単位の累積値
 void enc_isr() {
   static int8_t enc_q = 0; // 1クリックに満たない途中経過の積算
   static uint8_t enc_prev = 0; // 直前の状態
-  static unsigned long enc_lastMs = 0; // 直前にエッジを受け付けた時刻
+  static unsigned long enc_lastMs = 0; // 直前にクリック確定を反映した時刻
 
-  unsigned long now = millis(); // 現在時刻を取得
-  if (now - enc_lastMs < ENC_EDGE_MIN_MS) return; // 前回から 3ms 未満ならチャタリングとして無視
-  enc_lastMs = now; // 時刻を更新
-
-  uint8_t ab = (digitalRead(ENC_A_PIN) << 1) | digitalRead(ENC_B_PIN); // 現在の状態を 2bit にまとめる
+  uint8_t ab = (digitalRead(ENC_PINS[0]) << 1) | digitalRead(ENC_PINS[1]); // 現在の状態を 2bit にまとめる
   uint8_t idx = (enc_prev << 2) | ab; // 状態の結合
-  enc_prev = ab; // 完了を保存
+  enc_prev = ab; // 状態更新
 
   int8_t step = ENC_TABLE[idx]; // テーブルを引いて +1/-1/0 を取得
   if (!step) return; // 0 なら何もせず終了
+
+  unsigned long now = millis(); // 現在時刻を取得
+  if (now - enc_lastMs < ENC_EDGE_MIN_MS) return; // 前回から 3ms 未満ならノイズとみなし無視
+  enc_lastMs = now; // 時刻を更新
 
   enc_q += step; // 途中経過に増減を積算
   if (enc_q >= ENC_DETENT_STEPS) { // 右方向に1クリック確定
@@ -591,18 +587,20 @@ void enc_isr() {
 int32_t getEncoderDelta() {
   static int32_t last = 0; // 前回このタイミングで見た enc_clicks の値を保持
   noInterrupts(); // 読み取り中に割り込みで enc_clicks が変わらないよう一時停止
-  int32_t c = enc_clicks;  // 現在のクリック数をコピー
+  int32_t current = enc_clicks; // 現在のクリック数をコピー
   interrupts(); // 割り込みを再開
-  int32_t d = c - last;  // 差分を計算
-  last = c; // 現在値を保存
-  return d; // 差分を返す
+  int32_t delta = current - last; // 差分を計算
+  last = current; // 現在値を保存
+  return delta; // 差分を返す
 }
 
 // 1クリックごとにコールバックを実行
 void encoder(void (*cw)() = nullptr, void (*ccw)() = nullptr) {
-  int32_t d = getEncoderDelta(); // 前回からの差分を取得
-  if (d > 0 && cw) cw(); // 右回転
-  else if (d < 0 && ccw) ccw(); // 左回転
+  int32_t delta = getEncoderDelta(); // 前回からの差分を取得
+  if (delta == 0) return; // 変化なしなら終了
+  void (*fn)() = (delta > 0) ? cw : ccw; // ±で関数決定
+  if (!fn) return; // null なら終了
+  for (int32_t i = 0; i < abs(delta); i++) fn(); // 差分の回数分だけ実行
 }
 
 /***********
