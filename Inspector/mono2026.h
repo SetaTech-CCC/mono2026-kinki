@@ -135,15 +135,15 @@ const byte TACT_PIN = 49;
 // トグルスイッチ
 const byte TOGGLE_PIN = 53;
 // 可変抵抗器
-const byte POTENTIOMETER_PIN = A15;
+const byte POTENTIOMETER_PIN = A0;
 // ジョイスティック
-const byte JOY_X_PIN = A0;
-const byte JOY_Y_PIN = A0;
+const byte JOY_X_PIN = A15;
+const byte JOY_Y_PIN = A3;
 // フォトリフレクタ
-const byte PHOTO_REFLECTOR_PIN = A0;
+const byte PHOTO_REFLECTOR_PIN = A2;
 // ロータリーエンコーダー（18~21）
-const byte ENC_A_PIN = 0;
-const byte ENC_B_PIN = 0;
+const byte ENC_A_PIN = 18;
+const byte ENC_B_PIN = 19;
 // 入力ピン
 const byte PIN_READ[] = { PHOTO_INTERRUPTER_PIN, TACT_PIN, TOGGLE_PIN, POTENTIOMETER_PIN, JOY_X_PIN, JOY_Y_PIN, PHOTO_REFLECTOR_PIN };
 
@@ -161,6 +161,10 @@ inline void delaySecs(const float time) {
   delay((unsigned long) (time * 1000.0f));
 }
 
+inline word analogReverser(word analogPin) {
+  return map(analogRead(analogPin), 1023, 0, 0, 1023);
+}
+
 /***************
  * 処理ここから *
  ***************/
@@ -171,7 +175,7 @@ inline void delaySecs(const float time) {
 
 // 可変抵抗器の値を取得（値は反転）
 inline word getPot() {
-  return map(analogRead(POTENTIOMETER_PIN), 1023, 0, 0, 1023);
+  return analogReverser(POTENTIOMETER_PIN);
 }
 /**********************
  * ステッピングモーター *
@@ -473,12 +477,12 @@ boolean isPhotoPassed(const byte rotation = 1) {
 
 // X軸取得
 inline word getJoyX(void) {
-  return analogRead(JOY_X_PIN);
+  return analogReverser(JOY_X_PIN);
 }
 
 // Y軸取得
 inline word getJoyY(void) {
-  return analogRead(JOY_Y_PIN);
+  return analogReverser(JOY_Y_PIN);
 }
 
 // ジョイ列挙型
@@ -515,6 +519,10 @@ void joy(void (*up)() = nullptr, void (*down)() = nullptr, void (*left)() = null
 
   // 状態を更新
   last = dir;
+}
+
+inline void debugJoy() {
+  Serial.println(String("x: ") + getJoyX() + ", y: " + getJoyY());
 }
 
 /*****************
