@@ -52,35 +52,34 @@ void advanceGesture(const byte matchedStep) {
     if (gestureStep >= 4) {
       joyMode = !joyMode;
       gestureStep = 0;
-      buzz(NOTE_C5, 0.3);
     }
   } else {
     gestureStep = (matchedStep == 0) ? 1 : 0;
   }
 }
 
-void onUp() {
+void onUp(void) {
   advanceGesture(0);
   if (joyMode) {
     segVal[where] = stepCount(segVal[where], true);
     buzz(NOTE_G4, 0.1);
   }
 }
-void onDown() {
+void onDown(void) {
   advanceGesture(2);
   if (joyMode) {
     segVal[where] = stepCount(segVal[where], false);
     buzz(NOTE_G4, 0.1);
   }
 }
-void onLeft() {
+void onLeft(void) {
   advanceGesture(3);
   if (joyMode && where > 0) {
     where--;
     buzz(NOTE_D6, 0.1);
   }
 }
-void onRight() {
+void onRight(void) {
   advanceGesture(1);
   if (joyMode && where < 2) {
     where++;
@@ -88,14 +87,14 @@ void onRight() {
   }
 }
 
-void joyTest() {
+void joyTest(void) {
   Segment disp[3];
   for (byte i = 0; i < 3; i++)
     disp[i] = (i == where) ? withDP(num[segVal[i]], true) : num[segVal[i]];
   seg(disp[0], disp[1], disp[2]);
 }
 
-void inspection() {
+void inspection(void) {
   boolean toggle = isToggleEnabled();
   boolean tact = isTactEnabled();
   boolean once = isTactPressed();
@@ -112,5 +111,5 @@ void inspection() {
 }
 
 void loop() {
-  //inspection();
+  inspection();
 }

@@ -26,18 +26,19 @@
  *   increment を true にすると増加し、false で減少。
  *   9+1=0, 0-1=9 のように、オーバーヘッド防止用
  * 
- * ・splitCount(sum, result, delta)
- *   3桁の数字の増減(0~999)
+ * ・splitCount(sum, result, increment)
+ *   3桁の数字の増減(000~999)
+ *   ただし、ベースの３桁の変数と、各桁の配列の変数が必要となる。
  *   sum は word 型の数値
  *   result は byte[3] 型の数値
- *   delta は、何桁増減させるか。不要な場合は無視(0)
+ *   increment を true にすると増加し、false で減少。
+ *   999+1=000, 0-1=999 のように、オーバーヘッド防止用
  * 
  * ・getPot()
  *   半固定抵抗の値を返す。
  * 
  * ・stepper(reverse)
  *   ステッピングモーター制御関数
- *   3°ずつ動く。
  *   引数なしでは時計回りに動く。
  *   引数の reverse を true にすると、反時計回りに動く。
  * 
@@ -48,39 +49,38 @@
  * ・dc(action, fast)
  *   DCモーターを制御する。
  *   action には、RT(Right Turn：右回り)、LT(Left Turn：左回り)、S(Stop：即停止)、F(Free：減速)がある。
- *   aciton の文字にダブルクォーテーションは不要。
  *   fast を false にすると、回転速度が遅くなる。
  *
  * ・dcVol(action, level)
  *   規定では半固定抵抗で速度を同期する版。
  *   action の引数は同じ。
  *   level は、半固定抵抗以外で PWM 制御を行いたいときに使用。
+ *   0~255 で制御可能。
  * 
  * ・buzz(level, duration)
  *   ブザー鳴動関数。
- *   level は周波数で、定義を要確認。ドレミを入れる。
- *   これらにダブルクォーテーションは不要。
+ *   level は周波数で、定義を要確認。ドレミ(NOTEの音階参照)を入れる。
  +   特定の周波数を数値で直接入れることも可能。
  *   音の長さは２つ目の引数である duration に秒数で入れる。小数第一位まで対応。
  * 
  * ・seg(left, center, right)
  *   7セグ制御関数。
  *   以下は引数の例：
- *   番号：num[8] (0〜9)
- *   アルファベット：Seg::A (ABCDEFHLNOPUYのみ) または num[10] (10〜15で16進数)
- *   特定のセグ：(L1 + R2 + C3) (L1,L2,C1,C2,C3,R1,R2,DP)
- *   セグ右下の小数点は DP を使用する。
+ *   番号：num[8] (0〜9) ※10~16 で A~F の 16 進数を表せる。
+ *   アルファベット：Seg::A (A B C D E F H L N O P U Y のみ)
+ *   特定のセグ：(L1 + C3 + R2) (L1(左上), L2(左下), C1(中央上), C2(中央真ん中), C3(中央下), R1(右上), R2(右下), DP(小数点))
  *   消灯は Seg::X を入れる。
  * 
  * ・led(color)
  *   LED制御関数。
- *   color は、R,G,B,W,C,Y,M,K を入れる。
+ *   color は、R(赤), G(緑), B(青), W(白), C(水), Y(黄), M(紫), K(消) を入れる。
  * 
  * ・ledVol(color, level)
  *   規定では半固定抵抗で明るさを同期する版。
  *   color の引数は同じ。
  *   level は、半固定抵抗以外で PWM 制御を行いたいときに使用。
- *
+ *   0~255 で制御可能。
+ * 
  * ・isPhotoEnabled()
  *   フォトインタラプタが遮断されている間 true を返す。
  * 
@@ -98,6 +98,7 @@
  * 
  * ・joy(up, down, left, right, center, keep)
  *   方向変数は関数を入れる。
+ *   処理を入れない場合は、nullptr を入れる。
  *   keep は、同じ方向に倒し続けたときに処理を実行し続けるかどうか。規定は false
  * 
  * ・isPhotoReflected()
@@ -106,6 +107,7 @@
  * ・encoder(cw, ccw)
  *   ロータリーエンコーダを1クリック回した瞬間に処理を実行する関数。
  *   cw は時計回り、ccw は反時計回りに呼ばれる。
+ *   処理を入れない場合は、nullptr を入れる。
  */
 
 #pragma once
@@ -163,7 +165,7 @@ const byte PIN_READ[] = { PHOTO_INTERRUPTER_PIN, TACT_PIN, TOGGLE_PIN, POTENTIOM
  ***********/
 
 // 秒数計算
-inline float secs() {
+inline float secs(void) {
   return millis() / 1000.0f;
 }
 
@@ -173,29 +175,23 @@ inline void delaySecs(const float time) {
 }
 
 // アナログ値の値を反転
-inline word analogReverser(word analogPin) {
+inline word analogReverser(const byte analogPin) {
   return map(analogRead(analogPin), 1023, 0, 0, 1023);
 }
 
 // 0~9 のオーバーヘッド処理対応
 int8_t stepCount(const int8_t current, const boolean increment) {
-  int8_t next = current + (increment ? 1 : -1);
-  if (next > 9) return 0;
-  if (next < 0) return 9;
-  return next;
+  int8_t next = current + (increment ? 1 : -1); // とりあえず増減
+  return (next > 9) ? 0 : (next < 0) ? 9 : next; // current 値に基づき、9+1=0, 0-1=9
 }
 
 // 3桁数のオーバーヘッド対応
-void splitStep(word &sum, byte result[3], int8_t delta = 0) {
-  int16_t next = (int16_t) sum + delta;
-  if (next > 999) next = 0;
-  else if (next < 0) next = 999;
+void splitStep(word &sum, byte result[3], const boolean increment) {
+  sum = (sum + 1000 + (increment ? 1 : -1)) % 1000; // これで 000~999 を常に成立させられる。
 
-  sum = next;
-
-  result[0] = next / 100; // 100の位
-  result[1] = (next % 100) / 10; // 10の位
-  result[2] = next % 10; // 1の位
+  result[0] = sum / 100; // 100の位
+  result[1] = (sum % 100) / 10; // 10の位
+  result[2] = sum % 10; // 1の位
 }
 
 /***************
@@ -207,7 +203,7 @@ void splitStep(word &sum, byte result[3], int8_t delta = 0) {
  *************/
 
 // 可変抵抗器の値を取得
-inline word getPot() {
+inline word getPot(void) {
   return analogReverser(POTENTIOMETER_PIN);
 }
 
@@ -216,7 +212,7 @@ inline word getPot() {
  **********************/
 
 // ピン配列
-const byte STEPPER_PINS[] = { STEPPER_1_PIN, STEPPER_2_PIN, STEPPER_3_PIN, STEPPER_4_PIN };
+const byte STEPPER_PINS[4] = { STEPPER_1_PIN, STEPPER_2_PIN, STEPPER_3_PIN, STEPPER_4_PIN };
 // 1-2相励磁の駆動パターンを2次元配列で定義
 const byte STEPPER_PATTERNS[8][4] = {
   { HIGH, LOW,  LOW,  LOW  },
@@ -242,7 +238,9 @@ void stepper(const boolean reverse = false) {
   delay(2);
 }
 
+// 角度指定で制御
 void step(const long angle) {
+  if (angle == 0) return; // バグ阻止
   for (long i = abs((long) angle) * 4096L / 360; i > 0; i--) {
     stepper(angle > 0);
   }
@@ -323,7 +321,7 @@ void buzz(const word level = 0, const float duration = 0.0f) {
 // LED 制御
 enum Color { R = 0x1, G = 0x2, B = 0x4 };
 struct RgbPins { byte pin; Color color; };
-const RgbPins rgb_pins[] = { { LED_R_PIN, R }, { LED_G_PIN, G }, { LED_B_PIN, B } };
+const RgbPins rgb_pins[3] = { { LED_R_PIN, R }, { LED_G_PIN, G }, { LED_B_PIN, B } };
 // 白（ホワイト）
 const Color W = (Color) (R | G | B);
 // 水色（シアン）
@@ -354,7 +352,7 @@ void ledVol(const Color color = K, const byte level = map(getPot(), 0, 1023, 0, 
 // 7セグ の列挙型
 enum Segment { L1 = 0x01, L2 = 0x02, C1 = 0x04, C2 = 0x08, C3 = 0x10, R1 = 0x20, R2 = 0x40, DP = 0x80 };
 struct SegPins { byte pin; Segment mask; };
-const SegPins seg_pins[] = { 
+const SegPins seg_pins[8] = {
   { B00100000, L1 },
   { B00010000, L2 },
   { B00000001, C1 },
@@ -384,7 +382,7 @@ namespace Seg {
 }
 
 // int で直接描写できるように数字のみの配列を用意
-const Segment num[] = {
+const Segment num[16] = {
   /* 0 */ (Segment) (L1 | L2 | C1 | C3 | R1 | R2),
   /* 1 */ (Segment) (R1 | R2),
   /* 2 */ (Segment) (L2 | C1 | C2 | C3 | R1),
@@ -425,7 +423,7 @@ void seg(const Segment left = Seg::X, const Segment center = Seg::X, const Segme
  *****************/
 
 // トグルスイッチが奥側の時は true
-inline boolean isToggleEnabled() {
+inline boolean isToggleEnabled(void) {
   return digitalRead(TOGGLE_PIN) == HIGH;
 }
 
@@ -434,12 +432,12 @@ inline boolean isToggleEnabled() {
  *****************/
 
 // 指定された側のタクトスイッチが押され続けている時は true
-inline boolean isTactEnabled() {
-  return digitalRead(TACT_PIN);
+inline boolean isTactEnabled(void) {
+  return digitalRead(TACT_PIN) == HIGH;
 }
 
 // 指定された側のタクトスイッチが１回押された時に true
-boolean isTactPressed() {
+boolean isTactPressed(void) {
   // 初回呼び出しフラグ
   static boolean initialized = false;
   // 前回の状態
@@ -475,7 +473,7 @@ boolean isTactPressed() {
  ********************/
 
 // フォトインタラプタが反応し続けている時は true
-inline boolean isPhotoEnabled() {
+inline boolean isPhotoEnabled(void) {
   return digitalRead(PHOTO_INTERRUPTER_PIN) == LOW;
 }
 
@@ -592,7 +590,7 @@ inline word getReflector(void) {
  * ロータリーエンコーダー *
  **********************/
 
-const byte ENC_PINS[] = { ENC_A_PIN, ENC_B_PIN };
+const byte ENC_PINS[2] = { ENC_A_PIN, ENC_B_PIN };
 
 // 1クリックあたりの状態遷移数
 const int8_t ENC_DETENT_STEPS = 4; // 1クリックの間に4回状態が変わるため
@@ -610,7 +608,7 @@ const int8_t ENC_TABLE[16] = {
 volatile int32_t enc_clicks = 0; // 確定した1クリック単位の累積値
 
 // エンコーダ割り込み処理
-void enc_isr() {
+void enc_isr(void) {
   static int8_t enc_q = 0; // 1クリックに満たない途中経過の積算
   static uint8_t enc_prev = 0; // 直前の状態
   static unsigned long enc_lastMs = 0; // 直前にクリック確定を反映した時刻
@@ -637,7 +635,7 @@ void enc_isr() {
 }
 
 // 回転量の差分を取得
-int32_t getEncoderDelta() {
+int32_t getEncoderDelta(void) {
   static int32_t last = 0; // 前回このタイミングで見た enc_clicks の値を保持
   noInterrupts(); // 読み取り中に割り込みで enc_clicks が変わらないよう一時停止
   int32_t current = enc_clicks; // 現在のクリック数をコピー
@@ -664,7 +662,7 @@ void encoder(Callback cw = nullptr, Callback ccw = nullptr) {
 void start(void);
 
 // 初期化
-void setup() {
+void setup(void) {
   // ボードレートの初期化
   Serial.begin(9600);
   // 出力ピンの割り当て
@@ -682,6 +680,8 @@ void setup() {
   dc();
   // ブザー消音
   buzz();
+  // LED を消灯
+  led();
   // オプション関数
   start();
 }
