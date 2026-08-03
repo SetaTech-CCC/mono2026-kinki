@@ -26,6 +26,12 @@
  *   increment を true にすると増加し、false で減少。
  *   9+1=0, 0-1=9 のように、オーバーヘッド防止用
  * 
+ * ・splitCount(sum, result, delta)
+ *   3桁の数字の増減(0~999)
+ *   sum は word 型の数値
+ *   result は byte[3] 型の数値
+ *   delta は、何桁増減させるか。不要な場合は無視(0)
+ * 
  * ・getPot()
  *   半固定抵抗の値を返す。
  * 
@@ -177,6 +183,19 @@ int8_t stepCount(const int8_t current, const boolean increment) {
   if (next > 9) return 0;
   if (next < 0) return 9;
   return next;
+}
+
+// 3桁数のオーバーヘッド対応
+void splitStep(word &sum, byte result[3], int8_t delta = 0) {
+  int16_t next = (int16_t) sum + delta;
+  if (next > 999) next = 0;
+  else if (next < 0) next = 999;
+
+  sum = next;
+
+  result[0] = next / 100; // 100の位
+  result[1] = (next % 100) / 10; // 10の位
+  result[2] = next % 10; // 1の位
 }
 
 /***************
