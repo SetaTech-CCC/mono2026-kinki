@@ -130,9 +130,9 @@ const byte PIN_WRITE[] = { LED_G_PIN, LED_B_PIN, LED_R_PIN, BUZZER_PIN, SRCLK_PI
 // フォトインタラプタ
 const byte PHOTO_INTERRUPTER_PIN = 40; // CN4-9
 // タクトスイッチ
-const byte TACT_PIN = 49;
+const byte TACT_PIN = 48;
 // トグルスイッチ
-const byte TOGGLE_PIN = 53;
+const byte TOGGLE_PIN = 49;
 // 可変抵抗器
 const byte POTENTIOMETER_PIN = A0;
 // ジョイスティック
@@ -214,7 +214,7 @@ void stepper(const boolean reverse = false) {
   // 次のステップのインデックスを計算
   step_index = (step_index + 1) % 8;
   // 強制遅延
-  delay(10);
+  delay(2);
 }
 
 /*************
