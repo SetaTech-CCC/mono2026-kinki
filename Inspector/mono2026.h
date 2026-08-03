@@ -192,8 +192,17 @@ inline word getPot() {
 
 // ピン配列
 const byte STEPPER_PINS[] = { STEPPER_1_PIN, STEPPER_2_PIN, STEPPER_3_PIN, STEPPER_4_PIN };
-// 1相励磁の駆動パターンを2次元配列で定義
-const byte STEPPER_PATTERNS[4][4] = { { HIGH, LOW, LOW, LOW }, { LOW, HIGH, LOW, LOW }, { LOW, LOW, HIGH, LOW }, { LOW, LOW, LOW, HIGH } };
+// 1-2相励磁の駆動パターンを2次元配列で定義
+const byte STEPPER_PATTERNS[8][4] = {
+  { HIGH, LOW,  LOW,  LOW  },
+  { HIGH, HIGH, LOW,  LOW  },
+  { LOW,  HIGH, LOW,  LOW  },
+  { LOW,  HIGH, HIGH, LOW  },
+  { LOW,  LOW,  HIGH, LOW  },
+  { LOW,  LOW,  HIGH, HIGH },
+  { LOW,  LOW,  LOW,  HIGH },
+  { HIGH, LOW,  LOW,  HIGH }
+};
 
 // ステッピングモーター制御関数
 void stepper(const boolean reverse = false) {
@@ -201,9 +210,9 @@ void stepper(const boolean reverse = false) {
   static byte step_index = 0;
   // 定義したパターンを4つのピンに一括で書き込む
   for (byte i = 0; i < 4; i++)
-    digitalWrite(STEPPER_PINS[i], STEPPER_PATTERNS[reverse ? (3 - step_index) : step_index][i]);
+    digitalWrite(STEPPER_PINS[i], STEPPER_PATTERNS[reverse ? (7 - step_index) : step_index][i]);
   // 次のステップのインデックスを計算
-  step_index = (step_index + 1) % 4;
+  step_index = (step_index + 1) % 8;
   // 強制遅延
   delay(10);
 }
