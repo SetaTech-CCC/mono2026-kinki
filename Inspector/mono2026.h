@@ -20,7 +20,12 @@
  * 
  * ・delaySecs(time)
  *   秒単位で遅延させる。小数第一位まで対応。
- *
+ * 
+ * ・stepCount(current, increment)
+ *   current に入れた値を増減させる。
+ *   increment を true にすると増加し、false で減少。
+ *   9+1=0, 0-1=9 のように、オーバーヘッド防止用
+ * 
  * ・getPot()
  *   半固定抵抗の値を返す。
  * 
@@ -52,7 +57,7 @@
  *   7セグ制御関数。
  *   以下は引数の例：
  *   番号：num[8] (0〜9)
- *   アルファベット：Seg::A (ABCDEFのみ) または num[10] (10〜15で16進数)
+ *   アルファベット：Seg::A (ABCDEFHLNOPUYのみ) または num[10] (10〜15で16進数)
  *   特定のセグ：(L1 + R2 + C3) (L1,L2,C1,C2,C3,R1,R2,DP)
  *   セグ右下の小数点は DP を使用する。
  *   消灯は Seg::X を入れる。
@@ -74,9 +79,6 @@
  * 
  * ・isToggleEnabled()
  *   トグルスイッチが上向きの状態なら true を返す。
- * 
- * ・isTogglePulled()
- *   トグルスイッチが上向きになった一瞬のみ true を返す。
  * 
  * ・isTactEnabled()
  *   タクトスイッチが押され続けている間は true を返す。
@@ -163,6 +165,14 @@ inline word analogReverser(word analogPin) {
   return map(analogRead(analogPin), 1023, 0, 0, 1023);
 }
 
+// 0~9 のオーバーヘッド処理対応
+int8_t stepCount(const int8_t current, const boolean increment) {
+  int8_t next = current + (increment ? 1 : -1);
+  if (next > 9) return 0;
+  if (next < 0) return 9;
+  return next;
+}
+
 /***************
  * 処理ここから *
  ***************/
@@ -175,6 +185,7 @@ inline word analogReverser(word analogPin) {
 inline word getPot() {
   return analogReverser(POTENTIOMETER_PIN);
 }
+
 /**********************
  * ステッピングモーター *
  **********************/
@@ -256,7 +267,7 @@ const word NOTE_E6  = 1319;
 
 // ブザー鳴動制御
 void buzz(const word level = 0, const float duration = 0.0f) {
-  if (level == 0 || duration > 0.0f) {
+  if (level != 0 || duration > 0.0f) {
     // 鳴動
     tone(BUZZER_PIN, level, (unsigned long) (duration * 1000.0f));
   } else {

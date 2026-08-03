@@ -3,11 +3,8 @@
 void start() {
 }
 
-int stepCount(const int current, const boolean increment) {
-  int next = current + (increment ? 1 : -1);
-  if (next > 9) return 0;
-  if (next < 0) return 9;
-  return next;
+inline Segment withDP(const Segment s, const boolean on) {
+  return (Segment) (s | (on ? DP : 0));
 }
 
 void board(const boolean toggle, const boolean tact) {
@@ -17,7 +14,11 @@ void board(const boolean toggle, const boolean tact) {
     []() { seg_r = stepCount(seg_r, true); },
     []() { seg_r = stepCount(seg_r, false); }
   );
-  seg((Segment) (num[seg_l] | (isPhotoReflected() ? DP : 0)), (Segment) (num[seg_r] | (toggle ? DP : 0)), num[map(getPot(), 0, 1023, 0, 9)]);
+  seg(
+    withDP(num[seg_l], isPhotoReflected()),
+    withDP(num[seg_r], toggle),
+    num[map(getPot(), 0, 1023, 0, 9)]
+  );
 }
 
 void motor(const boolean toggle, const boolean tact) {
@@ -39,23 +40,55 @@ void light(const boolean tact) {
   ledVol(tact ? R : B);
 }
 
-void joySound() {
-  joy(
-    []() { buzz(NOTE_C4, 0.3); }, // up
-    []() { buzz(NOTE_D4, 0.3); }, // down
-    []() { buzz(NOTE_E4, 0.3); }, // left
-    []() { buzz(NOTE_F4, 0.3); }  // right
-  );
+/* ジョイは処理を分離 */
+
+byte segVal[3] = { 0, 0, 0 };
+byte where = 0;
+
+void onVertical(const boolean up) {
+  segVal[where] = stepCount(segVal[where], up);
+  buzz(NOTE_G4, 0.3);
+}
+void onUp()   { onVertical(true); }
+void onDown() { onVertical(false); }
+
+void onHorizontal(const int8_t dir) {
+  byte next = where + dir;
+  if (next > 2) return;
+  where = next;
+  buzz(NOTE_D6, 0.3);
+}
+void onLeft()  { onHorizontal(-1); }
+void onRight() { onHorizontal(+1); }
+
+void joyTest() {
+  joy(onUp, onDown, onLeft, onRight);
+
+  Segment disp[3];
+  for (byte i = 0; i < 3; i++)
+    disp[i] = withDP(num[segVal[i]], i == where);
+  seg(disp[0], disp[1], disp[2]);
 }
 
 void inspection() {
+  static boolean joyMode = false;
+  static boolean prevToggle = false;
+
   boolean toggle = isToggleEnabled();
   boolean tact = isTactEnabled();
 
-  board(toggle, tact);
-  motor(toggle, tact);
-  light(tact);
-  joySound();
+  if (tact && toggle != prevToggle) {
+    joyMode = toggle;
+  }
+  prevToggle = toggle;
+
+  if (joyMode) {
+    joyTest();
+  } else {
+    board(toggle, tact);
+    motor(toggle, tact);
+    light(tact);
+  }
 }
 
 void loop() {
