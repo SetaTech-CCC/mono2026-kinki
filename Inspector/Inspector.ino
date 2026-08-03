@@ -112,5 +112,5 @@ void inspection() {
 }
 
 void loop() {
-  inspection();
+  //inspection();
 }

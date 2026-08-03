@@ -35,6 +35,10 @@
  *   引数なしでは時計回りに動く。
  *   引数の reverse を true にすると、反時計回りに動く。
  * 
+ * ・step(angle)
+ *   指定した角度分回る。
+ *   マイナス値も可能。
+ * 
  * ・dc(action, fast)
  *   DCモーターを制御する。
  *   action には、RT(Right Turn：右回り)、LT(Left Turn：左回り)、S(Stop：即停止)、F(Free：減速)がある。
@@ -86,7 +90,7 @@
  * ・isTactPressed()
  *   タクトスイッチが押された一瞬のみ true を返す。
  * 
- * ・joy(up, down, left, right, keep)
+ * ・joy(up, down, left, right, center, keep)
  *   方向変数は関数を入れる。
  *   keep は、同じ方向に倒し続けたときに処理を実行し続けるかどうか。規定は false
  * 
@@ -101,6 +105,8 @@
 #pragma once
 
 #define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
+
+using Callback = void (*)();
 
 /***********
  * 制御ピン *
@@ -206,7 +212,7 @@ const byte STEPPER_PATTERNS[8][4] = {
 
 // ステッピングモーター制御関数
 void stepper(const boolean reverse = false) {
-  // 現在のステップ位置を0から3のインデックスで管理
+  // 現在のステップ位置を0から7のインデックスで管理
   static byte step_index = 0;
   // 定義したパターンを4つのピンに一括で書き込む
   for (byte i = 0; i < 4; i++)
@@ -215,6 +221,12 @@ void stepper(const boolean reverse = false) {
   step_index = (step_index + 1) % 8;
   // 強制遅延
   delay(2);
+}
+
+void step(const long angle) {
+  for (long i = abs((long) angle) * 4096L / 360; i > 0; i--) {
+    stepper(angle > 0);
+  }
 }
 
 /*************
@@ -513,7 +525,7 @@ const word THRESHOLD_LOW = 100 + DEAD_AREA; // 最小範囲
 const word THRESHOLD_HIGH = 900 - DEAD_AREA; // 最大範囲
 
 // ジョイ関数
-void joy(void (*up)() = nullptr, void (*down)() = nullptr, void (*left)() = nullptr, void (*right)() = nullptr, void (*center)() = nullptr, boolean keep = false) {
+void joy(Callback up = nullptr, Callback down = nullptr, Callback left = nullptr, Callback right = nullptr, Callback center = nullptr, boolean keep = false) {
   // 最後の状態
   static Dir last = Dir::None;
   
@@ -525,7 +537,7 @@ void joy(void (*up)() = nullptr, void (*down)() = nullptr, void (*left)() = null
   Dir dir = Dir::None;
 
   // 最終実行する関数
-  void (*fn)() = nullptr;
+  Callback fn = nullptr;
 
   // 座標に基づき処理
   if (y > THRESHOLD_HIGH) { dir = Dir::Up; fn = up; } // 上
@@ -617,10 +629,10 @@ int32_t getEncoderDelta() {
 }
 
 // 1クリックごとにコールバックを実行
-void encoder(void (*cw)() = nullptr, void (*ccw)() = nullptr) {
+void encoder(Callback cw = nullptr, Callback ccw = nullptr) {
   int32_t delta = getEncoderDelta(); // 前回からの差分を取得
   if (delta == 0) return; // 変化なしなら終了
-  void (*fn)() = (delta > 0) ? cw : ccw; // ±で関数決定
+  Callback fn = (delta > 0) ? cw : ccw; // ±で関数決定
   if (!fn) return; // null なら終了
   for (int32_t i = 0; i < abs(delta); i++) fn(); // 差分の回数分だけ実行
 }
