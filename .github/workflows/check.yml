@@ -2,14 +2,16 @@ name: Check
 
 on:
   push:
+    paths: ["Inspector/*"]
+  pull_request:
+    paths: ["Inspector/*"]
   workflow_dispatch:
 
 jobs:
   lint:
-    name: Check
+    name: Lint
     runs-on: ubuntu-slim
     steps:
-
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -18,3 +20,16 @@ jobs:
         with:
           path: ./Inspector/
           compliance: strict
+
+  compile:
+    name: Compile
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Compile
+        uses: arduino/compile-sketches@v1
+        with:
+          fqbn: "arduino:avr:mega"
+          sketch-paths: "Inspector"
