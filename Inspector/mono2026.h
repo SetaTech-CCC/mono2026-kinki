@@ -231,7 +231,7 @@ void stepper(const boolean reverse = false) {
   static byte step_index = 0;
   // 定義したパターンを4つのピンに一括で書き込む
   for (byte i = 0; i < 4; i++)
-    digitalWrite(STEPPER_PINS[i], STEPPER_PATTERNS[reverse ? step_index][i] : (7 - step_index));
+    digitalWrite(STEPPER_PINS[i], STEPPER_PATTERNS[reverse ? step_index : (7 - step_index)[i]);
   // 次のステップのインデックスを計算
   step_index = (step_index + 1) % 8;
   // 強制遅延
